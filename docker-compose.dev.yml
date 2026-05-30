@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  admin_dashboard:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - '8090:8090'
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:3000}
+    command: sh -c "yarn install && yarn dev"
