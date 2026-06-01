@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Users, X, LayoutDashboard } from 'lucide-react';
+import { Calendar, X, LayoutDashboard } from 'lucide-react';
 import clsx from 'clsx';
 
 interface SidebarProps {
@@ -11,7 +11,7 @@ interface SidebarProps {
 }
 
 const nav = [
-  { href: '/guests', label: 'Invitados', icon: Users },
+  { href: '/events', label: 'Eventos', icon: Calendar },
 ];
 
 export default function Sidebar({ open, onClose }: SidebarProps) {

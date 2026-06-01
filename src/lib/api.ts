@@ -1,5 +1,14 @@
 import { getToken } from './auth';
-import type { AuthResponse, CreateGuestDto, Guest, UpdateGuestDto, User } from '@/types';
+import type {
+  AuthResponse,
+  CreateEventDto,
+  CreateGuestDto,
+  Event,
+  Guest,
+  UpdateEventDto,
+  UpdateGuestDto,
+  User,
+} from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
@@ -47,23 +56,46 @@ export const authApi = {
     }),
 };
 
-export const guestsApi = {
-  findAll: () => request<Guest[]>('/admin/guests'),
+export const eventsApi = {
+  findAll: () => request<Event[]>('/admin/events'),
 
-  findOne: (id: string) => request<Guest>(`/admin/guests/${id}`),
+  findOne: (id: string) => request<Event>(`/admin/events/${id}`),
 
-  create: (data: CreateGuestDto) =>
-    request<Guest>('/admin/guests', {
+  create: (data: CreateEventDto) =>
+    request<Event>('/admin/events', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
-  update: (id: string, data: UpdateGuestDto) =>
-    request<Guest>(`/admin/guests/${id}`, {
-      method: 'PUT',
+  update: (id: string, data: UpdateEventDto) =>
+    request<Event>(`/admin/events/${id}`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
   remove: (id: string) =>
-    request<void>(`/admin/guests/${id}`, { method: 'DELETE' }),
+    request<void>(`/admin/events/${id}`, { method: 'DELETE' }),
+};
+
+export const guestsApi = {
+  findAll: (eventId: string) =>
+    request<Guest[]>(`/admin/events/${eventId}/guests`),
+
+  findOne: (eventId: string, id: string) =>
+    request<Guest>(`/admin/events/${eventId}/guests/${id}`),
+
+  create: (eventId: string, data: CreateGuestDto) =>
+    request<Guest>(`/admin/events/${eventId}/guests`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (eventId: string, id: string, data: UpdateGuestDto) =>
+    request<Guest>(`/admin/events/${eventId}/guests/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  remove: (eventId: string, id: string) =>
+    request<void>(`/admin/events/${eventId}/guests/${id}`, { method: 'DELETE' }),
 };

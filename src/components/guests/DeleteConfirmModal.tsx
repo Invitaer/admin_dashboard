@@ -11,6 +11,7 @@ interface DeleteConfirmModalProps {
   onConfirm: () => Promise<void>;
   guest: Guest | null;
   loading?: boolean;
+  entityLabel?: string;
 }
 
 export default function DeleteConfirmModal({
@@ -19,9 +20,10 @@ export default function DeleteConfirmModal({
   onConfirm,
   guest,
   loading = false,
+  entityLabel = 'invitado',
 }: DeleteConfirmModalProps) {
   return (
-    <Modal open={open} onClose={onClose} title="Eliminar invitado" maxWidth="sm">
+    <Modal open={open} onClose={onClose} title={`Eliminar ${entityLabel}`} maxWidth="sm">
       <div className="flex flex-col items-center gap-4 text-center">
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
           <AlertTriangle size={28} className="text-red-600" />
@@ -29,7 +31,7 @@ export default function DeleteConfirmModal({
 
         <div>
           <p className="text-gray-700">
-            ¿Estás seguro que deseas eliminar al invitado{' '}
+            ¿Estás seguro que deseas eliminar al {entityLabel}{' '}
             <strong className="text-gray-900">{guest?.name}</strong>?
           </p>
           <p className="mt-1 text-sm text-gray-500">Esta acción no se puede deshacer.</p>

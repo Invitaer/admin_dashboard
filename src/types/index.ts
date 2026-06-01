@@ -9,6 +9,30 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface Event {
+  id: string;
+  name: string;
+  slug: string;
+  date: string;
+  eventType: string;
+  userId: string;
+  createdAt: string;
+}
+
+export interface CreateEventDto {
+  name: string;
+  slug: string;
+  date: string;
+  eventType: string;
+}
+
+export interface UpdateEventDto {
+  name?: string;
+  slug?: string;
+  date?: string;
+  eventType?: string;
+}
+
 export interface Guest {
   id: string;
   name: string;
@@ -17,6 +41,7 @@ export interface Guest {
   tableId: string | null;
   attendanceConfirmed: boolean;
   invitationSent: boolean;
+  eventId: string;
   createdAt: string;
   updatedAt: string;
 }
