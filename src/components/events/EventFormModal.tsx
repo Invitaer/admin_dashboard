@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import { usersApi } from '@/lib/api';
 import type { Event } from '@/types';
 
 const toSlug = (str: string) =>
@@ -32,6 +33,7 @@ const schema = z.object({
   slug: z.string().min(1, 'El slug es requerido').regex(/^[a-z0-9-]+$/, 'Solo letras minúsculas, números y guiones'),
   date: z.string().min(1, 'La fecha es requerida'),
   eventType: z.string().min(1, 'El tipo de evento es requerido'),
+  userIds: z.array(z.string().uuid()).optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -44,6 +46,12 @@ interface EventFormModalProps {
   loading?: boolean;
 }
 
+interface PlatformUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
 export default function EventFormModal({
   open,
   onClose,
@@ -52,6 +60,9 @@ export default function EventFormModal({
   loading = false,
 }: EventFormModalProps) {
   const isEdit = !!event;
+
+  const [platformUsers, setPlatformUsers] = useState<PlatformUser[]>([]);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   const {
     register,
@@ -67,6 +78,7 @@ export default function EventFormModal({
       slug: '',
       date: '',
       eventType: '',
+      userIds: [],
     },
   });
 
@@ -74,11 +86,18 @@ export default function EventFormModal({
 
   useEffect(() => {
     if (open) {
+      // Load users on modal open
+      usersApi.findAll().then(setPlatformUsers).catch(() => setPlatformUsers([]));
+
+      const preselected = event?.users?.map((u) => u.id) ?? [];
+      setSelectedUserIds(preselected);
+
       reset({
         name: event?.name ?? '',
         slug: event?.slug ?? '',
         date: event?.date ? event.date.slice(0, 10) : '',
         eventType: event?.eventType ?? '',
+        userIds: preselected,
       });
     }
   }, [open, event, reset]);
@@ -90,8 +109,19 @@ export default function EventFormModal({
     }
   }, [nameValue, event, setValue]);
 
+  const handleUserToggle = (userId: string) => {
+    setSelectedUserIds((prev) => {
+      const next = prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId];
+      setValue('userIds', next, { shouldValidate: false });
+      return next;
+    });
+  };
+
   const handleClose = () => {
     reset();
+    setSelectedUserIds([]);
     onClose();
   };
 
@@ -145,6 +175,35 @@ export default function EventFormModal({
           </select>
           {errors.eventType && (
             <p className="text-xs text-red-600">{errors.eventType.message}</p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-sm font-medium text-gray-700">
+            Assigned users
+          </label>
+          {platformUsers.length === 0 ? (
+            <p className="text-sm text-gray-400 italic">No users available</p>
+          ) : (
+            <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-300 bg-white p-2">
+              {platformUsers.map((u) => (
+                <label
+                  key={u.id}
+                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-gray-50"
+                >
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                    checked={selectedUserIds.includes(u.id)}
+                    onChange={() => handleUserToggle(u.id)}
+                  />
+                  <span className="text-sm text-gray-900">
+                    {u.name}
+                    <span className="ml-1 text-gray-400">({u.email})</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           )}
         </div>
 

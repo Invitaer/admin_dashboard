@@ -77,6 +77,10 @@ export const eventsApi = {
     request<void>(`/admin/events/${id}`, { method: 'DELETE' }),
 };
 
+export const usersApi = {
+  findAll: () => request<{ id: string; name: string; email: string }[]>('/admin/users'),
+};
+
 export const guestsApi = {
   findAll: (eventId: string) =>
     request<Guest[]>(`/admin/events/${eventId}/guests`),

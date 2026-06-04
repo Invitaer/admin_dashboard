@@ -17,6 +17,7 @@ export interface Event {
   eventType: string;
   userId: string;
   createdAt: string;
+  users?: { id: string; name: string; email: string }[];
 }
 
 export interface CreateEventDto {
@@ -24,6 +25,7 @@ export interface CreateEventDto {
   slug: string;
   date: string;
   eventType: string;
+  userIds?: string[];
 }
 
 export interface UpdateEventDto {
@@ -31,6 +33,7 @@ export interface UpdateEventDto {
   slug?: string;
   date?: string;
   eventType?: string;
+  userIds?: string[];
 }
 
 export interface Guest {
