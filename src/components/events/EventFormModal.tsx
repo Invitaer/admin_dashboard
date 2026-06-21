@@ -87,7 +87,10 @@ export default function EventFormModal({
   useEffect(() => {
     if (open) {
       // Load users on modal open
-      usersApi.findAll().then(setPlatformUsers).catch(() => setPlatformUsers([]));
+      usersApi
+        .findAll({ limit: 100 })
+        .then((res) => setPlatformUsers(res.data))
+        .catch(() => setPlatformUsers([]));
 
       const preselected = event?.users?.map((u) => u.id) ?? [];
       setSelectedUserIds(preselected);

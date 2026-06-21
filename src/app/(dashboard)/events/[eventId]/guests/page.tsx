@@ -144,7 +144,7 @@ export default function EventGuestsPage({ params }: PageProps) {
         open={modal.type === 'delete'}
         onClose={() => setModal({ type: 'closed' })}
         onConfirm={handleDelete}
-        guest={modal.type === 'delete' ? modal.guest : null}
+        entity={modal.type === 'delete' ? modal.guest : null}
         loading={actionLoading}
       />
     </div>

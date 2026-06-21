@@ -1,10 +1,13 @@
 import { getToken } from './auth';
 import type {
+  AdminUser,
   AuthResponse,
+  CreateAdminUserDto,
   CreateEventDto,
   CreateGuestDto,
   Event,
   Guest,
+  UpdateAdminUserDto,
   UpdateEventDto,
   UpdateGuestDto,
   User,
@@ -78,7 +81,31 @@ export const eventsApi = {
 };
 
 export const usersApi = {
-  findAll: () => request<{ id: string; name: string; email: string }[]>('/admin/users'),
+  findAll: (params?: { search?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.page != null) qs.set('page', String(params.page));
+    if (params?.limit != null) qs.set('limit', String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ data: AdminUser[]; total: number }>(`/admin/users${query}`);
+  },
+
+  findOne: (id: string) => request<AdminUser>(`/admin/users/${id}`),
+
+  create: (dto: CreateAdminUserDto) =>
+    request<AdminUser>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
+
+  update: (id: string, dto: UpdateAdminUserDto) =>
+    request<AdminUser>(`/admin/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
+    }),
+
+  remove: (id: string) =>
+    request<void>(`/admin/users/${id}`, { method: 'DELETE' }),
 };
 
 export const guestsApi = {

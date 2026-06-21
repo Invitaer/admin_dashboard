@@ -7,7 +7,7 @@ import EventsTable from '@/components/events/EventsTable';
 import EventFormModal from '@/components/events/EventFormModal';
 import DeleteConfirmModal from '@/components/guests/DeleteConfirmModal';
 import { eventsApi } from '@/lib/api';
-import type { Event, Guest, CreateEventDto, UpdateEventDto } from '@/types';
+import type { Event, CreateEventDto, UpdateEventDto } from '@/types';
 
 type ModalState =
   | { type: 'closed' }
@@ -128,7 +128,7 @@ export default function EventsPage() {
         open={modal.type === 'delete'}
         onClose={() => setModal({ type: 'closed' })}
         onConfirm={handleDelete}
-        guest={modal.type === 'delete' ? (modal.event as unknown as Guest) : null}
+        entity={modal.type === 'delete' ? modal.event : null}
         loading={actionLoading}
         entityLabel="evento"
       />

@@ -56,12 +56,40 @@ export interface CreateGuestDto {
   tableId?: string;
 }
 
+export enum UserRole {
+  ADMIN = "ADMIN",
+  USER = "USER",
+  SUPER_ADMIN = "SUPER_ADMIN",
+}
+
 export interface UpdateGuestDto {
   name?: string;
   phone?: string;
   email?: string;
   tableId?: string;
   invitationSent?: boolean;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface CreateAdminUserDto {
+  name: string;
+  email: string;
+  password: string;
+  role?: UserRole;
+}
+
+export interface UpdateAdminUserDto {
+  name?: string;
+  email?: string;
+  password?: string;
+  role?: UserRole;
 }
 
 export interface ApiError {

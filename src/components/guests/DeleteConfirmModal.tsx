@@ -3,13 +3,12 @@
 import { AlertTriangle } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
-import type { Guest } from '@/types';
 
 interface DeleteConfirmModalProps {
   open: boolean;
   onClose: () => void;
   onConfirm: () => Promise<void>;
-  guest: Guest | null;
+  entity: { name: string } | null;
   loading?: boolean;
   entityLabel?: string;
 }
@@ -18,7 +17,7 @@ export default function DeleteConfirmModal({
   open,
   onClose,
   onConfirm,
-  guest,
+  entity,
   loading = false,
   entityLabel = 'invitado',
 }: DeleteConfirmModalProps) {
@@ -32,7 +31,7 @@ export default function DeleteConfirmModal({
         <div>
           <p className="text-gray-700">
             ¿Estás seguro que deseas eliminar al {entityLabel}{' '}
-            <strong className="text-gray-900">{guest?.name}</strong>?
+            <strong className="text-gray-900">{entity?.name}</strong>?
           </p>
           <p className="mt-1 text-sm text-gray-500">Esta acción no se puede deshacer.</p>
         </div>
