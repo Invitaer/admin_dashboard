@@ -7,6 +7,11 @@ import userEvent from '@testing-library/user-event';
 import EventFormModal from '@/components/events/EventFormModal';
 import type { Event } from '@/types';
 
+jest.mock('@/lib/api', () => ({
+  usersApi: { findAll: jest.fn() },
+}));
+import { usersApi } from '@/lib/api';
+
 const mockEvent: Event = {
   id: 'evt-1',
   name: 'Boda García',
@@ -31,6 +36,7 @@ function renderModal(overrides?: Partial<React.ComponentProps<typeof EventFormMo
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (usersApi.findAll as jest.Mock).mockResolvedValue({ data: [], total: 0 });
 });
 
 describe('EventFormModal', () => {
@@ -134,6 +140,124 @@ describe('EventFormModal', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /cancelar/i }));
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('assigned users', () => {
+    it('does not fetch users on open and shows no assigned chips by default', () => {
+      renderModal();
+      expect(usersApi.findAll).not.toHaveBeenCalled();
+      expect(screen.getByText(/usuarios asignados/i)).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /quitar/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('searches users and assigns one as a chip', async () => {
+      (usersApi.findAll as jest.Mock).mockResolvedValue({
+        data: [{ id: 'u1', name: 'Susan', email: 'susan@test.com' }],
+        total: 1,
+      });
+      renderModal();
+
+      await userEvent.type(
+        screen.getByPlaceholderText(/buscar por nombre o email/i),
+        'susan',
+      );
+
+      // Debounced search result appears and is clickable
+      const result = await screen.findByRole('button', {
+        name: /susan@test\.com/i,
+      });
+      await userEvent.click(result);
+
+      // Becomes a removable chip
+      expect(
+        await screen.findByRole('button', { name: /quitar susan/i }),
+      ).toBeInTheDocument();
+      expect(usersApi.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ search: 'susan' }),
+      );
+    });
+
+    it('supports selecting multiple users and removing one', async () => {
+      (usersApi.findAll as jest.Mock).mockResolvedValue({
+        data: [
+          { id: 'u1', name: 'Susan', email: 'susan@test.com' },
+          { id: 'u2', name: 'Nacho', email: 'nacho@test.com' },
+        ],
+        total: 2,
+      });
+      renderModal();
+
+      await userEvent.type(
+        screen.getByPlaceholderText(/buscar por nombre o email/i),
+        'a',
+      );
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: /susan@test\.com/i }),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: /nacho@test\.com/i }),
+      );
+
+      expect(
+        screen.getByRole('button', { name: /quitar susan/i }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /quitar nacho/i }),
+      ).toBeInTheDocument();
+
+      // Remove one — the other stays
+      await userEvent.click(screen.getByRole('button', { name: /quitar susan/i }));
+
+      expect(
+        screen.queryByRole('button', { name: /quitar susan/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /quitar nacho/i }),
+      ).toBeInTheDocument();
+    });
+
+    it('prefills assigned users as chips in edit mode', () => {
+      const eventWithUsers: Event = {
+        ...mockEvent,
+        users: [{ id: 'u1', name: 'Susan', email: 'susan@test.com' }],
+      };
+      renderModal({ event: eventWithUsers });
+      expect(
+        screen.getByRole('button', { name: /quitar susan/i }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe('slug generation', () => {
+    it('auto-generates slug as <tipo>-<nombre>-<dd-mm-yyyy> on create', async () => {
+      renderModal();
+
+      await userEvent.type(
+        screen.getByLabelText(/nombre del evento/i),
+        'Susan Nacho',
+      );
+      await userEvent.selectOptions(
+        screen.getByLabelText(/tipo de evento/i),
+        'wedding',
+      );
+      await userEvent.type(screen.getByLabelText(/fecha/i), '2026-10-24');
+
+      await waitFor(() => {
+        expect(
+          (screen.getByLabelText(/slug/i) as HTMLInputElement).value,
+        ).toBe('boda-susan-nacho-24-10-2026');
+      });
+    });
+
+    it('does not regenerate slug in edit mode', async () => {
+      renderModal({ event: mockEvent });
+      expect((screen.getByLabelText(/slug/i) as HTMLInputElement).value).toBe(
+        mockEvent.slug,
+      );
     });
   });
 });

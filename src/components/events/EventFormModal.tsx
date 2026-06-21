@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { X } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import SearchBar from '@/components/ui/SearchBar';
 import { usersApi } from '@/lib/api';
 import type { Event } from '@/types';
 
@@ -20,6 +22,14 @@ const toSlug = (str: string) =>
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-');
 
+// yyyy-mm-dd (date input) -> dd-mm-yyyy (slug fragment)
+const formatDateForSlug = (date?: string) => {
+  if (!date) return '';
+  const [y, m, d] = date.split('-');
+  if (!y || !m || !d) return '';
+  return `${d}-${m}-${y}`;
+};
+
 const EVENT_TYPES = [
   { value: 'wedding', label: 'Boda' },
   { value: 'birthday', label: 'Cumpleaños' },
@@ -27,6 +37,15 @@ const EVENT_TYPES = [
   { value: 'general', label: 'General' },
   { value: 'xv_birth', label: 'XV Años' },
 ] as const;
+
+// Builds a unique, cache-friendly slug: <tipo>-<nombre>-<dd-mm-yyyy>
+// e.g. boda-susan-nacho-24-10-2026
+const buildSlug = (name: string, eventType: string, date?: string) => {
+  const typeLabel = EVENT_TYPES.find((t) => t.value === eventType)?.label ?? '';
+  return [toSlug(typeLabel), toSlug(name ?? ''), formatDateForSlug(date)]
+    .filter(Boolean)
+    .join('-');
+};
 
 const schema = z.object({
   name: z.string().min(1, 'El nombre es requerido'),
@@ -61,8 +80,11 @@ export default function EventFormModal({
 }: EventFormModalProps) {
   const isEdit = !!event;
 
-  const [platformUsers, setPlatformUsers] = useState<PlatformUser[]>([]);
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  // Assigned users: empty by default; populated via search (or preselected on edit)
+  const [selectedUsers, setSelectedUsers] = useState<PlatformUser[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<PlatformUser[]>([]);
+  const [searching, setSearching] = useState(false);
 
   const {
     register,
@@ -83,50 +105,93 @@ export default function EventFormModal({
   });
 
   const nameValue = watch('name');
+  const eventTypeValue = watch('eventType');
+  const dateValue = watch('date');
 
   useEffect(() => {
     if (open) {
-      // Load users on modal open
-      usersApi
-        .findAll({ limit: 100 })
-        .then((res) => setPlatformUsers(res.data))
-        .catch(() => setPlatformUsers([]));
-
-      const preselected = event?.users?.map((u) => u.id) ?? [];
-      setSelectedUserIds(preselected);
+      const preselected = event?.users ?? [];
+      setSelectedUsers(preselected);
+      setSearchTerm('');
+      setSearchResults([]);
 
       reset({
         name: event?.name ?? '',
         slug: event?.slug ?? '',
         date: event?.date ? event.date.slice(0, 10) : '',
         eventType: event?.eventType ?? '',
-        userIds: preselected,
+        userIds: preselected.map((u) => u.id),
       });
     }
   }, [open, event, reset]);
 
-  // Auto-generate slug from name only when creating (not editing)
+  // Auto-generate slug from <tipo>-<nombre>-<fecha> only when creating (not editing)
   useEffect(() => {
     if (!event) {
-      setValue('slug', toSlug(nameValue ?? ''), { shouldValidate: false });
+      setValue('slug', buildSlug(nameValue ?? '', eventTypeValue ?? '', dateValue), {
+        shouldValidate: false,
+      });
     }
-  }, [nameValue, event, setValue]);
+  }, [nameValue, eventTypeValue, dateValue, event, setValue]);
 
-  const handleUserToggle = (userId: string) => {
-    setSelectedUserIds((prev) => {
-      const next = prev.includes(userId)
-        ? prev.filter((id) => id !== userId)
-        : [...prev, userId];
-      setValue('userIds', next, { shouldValidate: false });
-      return next;
-    });
+  // Debounced search against the backend (ILIKE on name/email)
+  useEffect(() => {
+    const term = searchTerm.trim();
+    if (!term) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+
+    let active = true;
+    setSearching(true);
+    usersApi
+      .findAll({ search: term, limit: 10 })
+      .then((res) => {
+        if (active) setSearchResults(res.data);
+      })
+      .catch(() => {
+        if (active) setSearchResults([]);
+      })
+      .finally(() => {
+        if (active) setSearching(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [searchTerm]);
+
+  const syncUserIds = (users: PlatformUser[]) => {
+    setSelectedUsers(users);
+    setValue(
+      'userIds',
+      users.map((u) => u.id),
+      { shouldValidate: false },
+    );
+  };
+
+  const handleAddUser = (user: PlatformUser) => {
+    if (selectedUsers.some((u) => u.id === user.id)) return;
+    syncUserIds([...selectedUsers, user]);
+  };
+
+  const handleRemoveUser = (userId: string) => {
+    syncUserIds(selectedUsers.filter((u) => u.id !== userId));
   };
 
   const handleClose = () => {
     reset();
-    setSelectedUserIds([]);
+    setSelectedUsers([]);
+    setSearchTerm('');
+    setSearchResults([]);
     onClose();
   };
+
+  // Results not already selected
+  const availableResults = searchResults.filter(
+    (r) => !selectedUsers.some((s) => s.id === r.id),
+  );
 
   return (
     <Modal
@@ -144,7 +209,7 @@ export default function EventFormModal({
 
         <Input
           label="Slug"
-          placeholder="boda-garcia-lopez"
+          placeholder="boda-garcia-lopez-24-10-2026"
           error={errors.slug?.message}
           {...register('slug')}
         />
@@ -181,31 +246,59 @@ export default function EventFormModal({
           )}
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <label className="text-sm font-medium text-gray-700">
-            Assigned users
+            Usuarios asignados
           </label>
-          {platformUsers.length === 0 ? (
-            <p className="text-sm text-gray-400 italic">No users available</p>
-          ) : (
-            <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-300 bg-white p-2">
-              {platformUsers.map((u) => (
-                <label
+
+          {/* Selected users as chips */}
+          {selectedUsers.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {selectedUsers.map((u) => (
+                <span
                   key={u.id}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-gray-50"
+                  className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-3 pr-1 text-sm text-indigo-700"
                 >
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                    checked={selectedUserIds.includes(u.id)}
-                    onChange={() => handleUserToggle(u.id)}
-                  />
-                  <span className="text-sm text-gray-900">
-                    {u.name}
-                    <span className="ml-1 text-gray-400">({u.email})</span>
-                  </span>
-                </label>
+                  {u.name}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveUser(u.id)}
+                    className="flex h-5 w-5 items-center justify-center rounded-full text-indigo-400 transition hover:bg-indigo-100 hover:text-indigo-700"
+                    aria-label={`Quitar ${u.name}`}
+                  >
+                    <X size={14} />
+                  </button>
+                </span>
               ))}
+            </div>
+          )}
+
+          {/* Search to assign users */}
+          <SearchBar
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Buscar por nombre o email…"
+          />
+
+          {searchTerm.trim() !== '' && (
+            <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-200 bg-white">
+              {searching ? (
+                <p className="px-3 py-2 text-sm text-gray-400">Buscando…</p>
+              ) : availableResults.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-gray-400">Sin resultados</p>
+              ) : (
+                availableResults.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => handleAddUser(u)}
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm transition hover:bg-indigo-50"
+                  >
+                    <span className="text-gray-900">{u.name}</span>
+                    <span className="text-gray-400">{u.email}</span>
+                  </button>
+                ))
+              )}
             </div>
           )}
         </div>

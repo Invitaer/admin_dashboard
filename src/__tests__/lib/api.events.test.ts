@@ -65,7 +65,12 @@ describe('eventsApi.create', () => {
   it('sends POST to /admin/events with JSON body and Authorization header', async () => {
     global.fetch = mockFetch(mockEvent);
 
-    const dto = { name: 'New Event', date: '2026-07-01' };
+    const dto = {
+      name: 'New Event',
+      slug: 'general-new-event-01-07-2026',
+      date: '2026-07-01',
+      eventType: 'general',
+    };
     const result = await eventsApi.create(dto);
 
     const [url, options] = (fetch as jest.Mock).mock.calls[0];
