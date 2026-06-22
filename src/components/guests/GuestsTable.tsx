@@ -71,14 +71,17 @@ export default function GuestsTable({ data, onAdd, onEdit, onDelete }: GuestsTab
             <span className="text-gray-300 italic text-xs">—</span>
           ),
       }),
-      col.accessor('attendanceConfirmed', {
+      col.accessor('rsvpStatus', {
         header: 'Asistencia',
-        cell: (info) => (
-          <Badge
-            label={info.getValue() ? 'Confirmada' : 'Pendiente'}
-            variant={info.getValue() ? 'success' : 'neutral'}
-          />
-        ),
+        cell: (info) => {
+          const map = {
+            ACCEPTED: { label: 'Confirmada', variant: 'success' as const },
+            DECLINED: { label: 'No asistirá', variant: 'danger' as const },
+            PENDING: { label: 'Pendiente', variant: 'neutral' as const },
+          };
+          const { label, variant } = map[info.getValue()];
+          return <Badge label={label} variant={variant} />;
+        },
       }),
       col.accessor('invitationSent', {
         header: 'Invitación',

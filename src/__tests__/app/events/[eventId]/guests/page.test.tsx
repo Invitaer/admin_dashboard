@@ -24,7 +24,7 @@ const mockGuests = [
     phone: '555-1234',
     email: 'ana@example.com',
     tableId: null,
-    attendanceConfirmed: false,
+    rsvpStatus: 'PENDING',
     invitationSent: false,
     eventId: 'abc123',
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -47,9 +47,9 @@ const mockEventsFindOne = jest.fn();
 jest.mock('@/lib/api', () => ({
   guestsApi: {
     findAll: (...args: unknown[]) => mockGuestsFindAll(...args),
-    findOne: jest.fn().mockResolvedValue({ id: 'g1', name: 'Ana García', phone: '555-1234', email: 'ana@example.com', tableId: null, attendanceConfirmed: false, invitationSent: false, eventId: 'abc123', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }),
-    create: jest.fn().mockResolvedValue({ id: 'g1', name: 'Ana García', phone: '555-1234', email: 'ana@example.com', tableId: null, attendanceConfirmed: false, invitationSent: false, eventId: 'abc123', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }),
-    update: jest.fn().mockResolvedValue({ id: 'g1', name: 'Ana García', phone: '555-1234', email: 'ana@example.com', tableId: null, attendanceConfirmed: false, invitationSent: false, eventId: 'abc123', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }),
+    findOne: jest.fn().mockResolvedValue({ id: 'g1', name: 'Ana García', phone: '555-1234', email: 'ana@example.com', tableId: null, rsvpStatus: 'PENDING', invitationSent: false, eventId: 'abc123', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }),
+    create: jest.fn().mockResolvedValue({ id: 'g1', name: 'Ana García', phone: '555-1234', email: 'ana@example.com', tableId: null, rsvpStatus: 'PENDING', invitationSent: false, eventId: 'abc123', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }),
+    update: jest.fn().mockResolvedValue({ id: 'g1', name: 'Ana García', phone: '555-1234', email: 'ana@example.com', tableId: null, rsvpStatus: 'PENDING', invitationSent: false, eventId: 'abc123', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }),
     remove: jest.fn().mockResolvedValue(undefined),
   },
   eventsApi: {

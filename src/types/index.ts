@@ -42,7 +42,7 @@ export interface Guest {
   phone: string;
   email: string | null;
   tableId: string | null;
-  attendanceConfirmed: boolean;
+  rsvpStatus: 'PENDING' | 'ACCEPTED' | 'DECLINED';
   invitationSent: boolean;
   eventId: string;
   createdAt: string;
