@@ -200,38 +200,16 @@ export default function EventFormModal({
       title={isEdit ? 'Editar evento' : 'Nuevo evento'}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <Input
-          label="Nombre del evento"
-          placeholder="Ej. Boda García & López"
-          error={errors.name?.message}
-          {...register('name')}
-        />
-
-        <Input
-          label="Slug"
-          placeholder="boda-garcia-lopez-24-10-2026"
-          error={errors.slug?.message}
-          {...register('slug')}
-        />
-
-        <Input
-          label="Fecha"
-          type="date"
-          error={errors.date?.message}
-          {...register('date')}
-        />
-
         <div className="flex flex-col gap-1">
           <label htmlFor="event-type" className="text-sm font-medium text-gray-700">
             Tipo de evento
           </label>
           <select
             id="event-type"
-            className={`w-full rounded-lg border px-3 py-2.5 text-sm text-gray-900 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-              errors.eventType
-                ? 'border-red-400 bg-red-50'
-                : 'border-gray-300 bg-white hover:border-gray-400'
-            }`}
+            className={`w-full rounded-lg border px-3 py-2.5 text-sm text-gray-900 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${errors.eventType
+              ? 'border-red-400 bg-red-50'
+              : 'border-gray-300 bg-white hover:border-gray-400'
+              }`}
             {...register('eventType')}
           >
             <option value="">Seleccioná un tipo</option>
@@ -245,15 +223,35 @@ export default function EventFormModal({
             <p className="text-xs text-red-600">{errors.eventType.message}</p>
           )}
         </div>
+        <Input
+          label="Nombre del evento"
+          placeholder="Ej. Boda García & López"
+          error={errors.name?.message}
+          {...register('name')}
+        />
 
-        <div className="flex flex-col gap-2">
+        <Input
+          label="Fecha"
+          type="date"
+          error={errors.date?.message}
+          {...register('date')}
+        />
+
+        <Input
+          label="Slug"
+          placeholder="boda-garcia-lopez-24-10-2026"
+          error={errors.slug?.message}
+          {...register('slug')}
+        />
+
+        <div className="flex flex-col gap-3">
           <label className="text-sm font-medium text-gray-700">
             Usuarios asignados
           </label>
 
           {/* Selected users as chips */}
           {selectedUsers.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex w-full flex-wrap gap-2">
               {selectedUsers.map((u) => (
                 <span
                   key={u.id}
