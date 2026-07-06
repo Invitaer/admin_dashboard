@@ -1,4 +1,4 @@
-import { getToken } from './auth';
+import { getToken, logout } from './auth';
 import type {
   AdminUser,
   AuthResponse,
@@ -27,6 +27,15 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const res = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
 
   if (!res.ok) {
+    // A 401 on an authenticated request means the session is stale/invalid:
+    // clear it and redirect to /login instead of leaving the UI stuck on an
+    // empty list. Auth endpoints (e.g. a failed login) are excluded so their
+    // error surfaces on the form rather than triggering a logout redirect.
+    if (res.status === 401 && !endpoint.startsWith('/auth/')) {
+      logout();
+      throw new Error('Session expired');
+    }
+
     let message = `Error ${res.status}`;
     try {
       const body = await res.json();

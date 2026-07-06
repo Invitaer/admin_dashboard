@@ -3,11 +3,36 @@ import type { NextRequest } from 'next/server';
 
 const PUBLIC_PATHS = ['/login', '/register', '/api/auth/callback'];
 
+function decodeExp(token: string): number | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = base64.length % 4;
+    const padded = pad ? base64 + '='.repeat(4 - pad) : base64;
+    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf8'));
+    return typeof payload.exp === 'number' ? payload.exp : null;
+  } catch {
+    return null;
+  }
+}
+
 export function middleware(request: NextRequest) {
   const token = request.cookies.get('auth_token')?.value;
   const { pathname } = request.nextUrl;
 
   const isPublicPath = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+
+  // Expired token → clear the cookie and send the user to /login before the
+  // protected page loads, instead of letting it render an empty list.
+  if (token) {
+    const exp = decodeExp(token);
+    if (exp !== null && Date.now() / 1000 > exp) {
+      const response = NextResponse.redirect(new URL('/login', request.url));
+      response.cookies.set('auth_token', '', { maxAge: 0, path: '/' });
+      return response;
+    }
+  }
 
   if (!token && !isPublicPath) {
     return NextResponse.redirect(new URL('/login', request.url));
