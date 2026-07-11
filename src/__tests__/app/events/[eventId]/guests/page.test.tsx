@@ -25,6 +25,7 @@ const mockGuests = [
     email: 'ana@example.com',
     tableId: null,
     rsvpStatus: 'PENDING',
+    rsvpMessage: '¡Ahí estaremos, felicidades!',
     invitationSent: false,
     eventId: 'abc123',
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -91,6 +92,15 @@ describe('EventGuestsPage', () => {
       render(<EventGuestsPage params={fakeParams} />);
       await waitFor(() =>
         expect(screen.getByText(/boda garcía/i)).toBeInTheDocument(),
+      );
+    });
+
+    it('renders the guest RSVP message in the table', async () => {
+      render(<EventGuestsPage params={fakeParams} />);
+      await waitFor(() =>
+        expect(
+          screen.getByText('¡Ahí estaremos, felicidades!'),
+        ).toBeInTheDocument(),
       );
     });
   });

@@ -43,6 +43,7 @@ export interface Guest {
   email: string | null;
   tableId: string | null;
   rsvpStatus: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  rsvpMessage: string | null;
   invitationSent: boolean;
   eventId: string;
   createdAt: string;

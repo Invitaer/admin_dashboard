@@ -19,6 +19,7 @@ const mockGuest = {
   email: 'ana@example.com',
   tableId: null,
   rsvpStatus: 'PENDING',
+  rsvpMessage: null,
   invitationSent: false,
   eventId: EVENT_ID,
   createdAt: '2026-01-01T00:00:00.000Z',

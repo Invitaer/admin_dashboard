@@ -83,6 +83,20 @@ export default function GuestsTable({ data, onAdd, onEdit, onDelete }: GuestsTab
           return <Badge label={label} variant={variant} />;
         },
       }),
+      col.accessor('rsvpMessage', {
+        header: 'Mensaje',
+        cell: (info) =>
+          info.getValue() ? (
+            <span
+              className="block max-w-xs truncate text-gray-600"
+              title={info.getValue()!}
+            >
+              {info.getValue()}
+            </span>
+          ) : (
+            <span className="text-gray-300 italic text-xs">—</span>
+          ),
+      }),
       col.accessor('invitationSent', {
         header: 'Invitación',
         cell: (info) => (
