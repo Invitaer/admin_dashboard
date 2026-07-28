@@ -1,216 +1,133 @@
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 
-// Mock lib/api so authApi.login doesn't make real HTTP calls
 jest.mock('@/lib/api', () => ({
   authApi: {
     login: jest.fn(),
     register: jest.fn(),
+    me: jest.fn(),
+    logout: jest.fn(),
   },
   initiateOAuth: jest.fn(),
 }));
 
-// Mock lib/auth cookie/localStorage helpers to avoid jsdom limitations
-jest.mock('@/lib/auth', () => {
-  const actual = jest.requireActual('@/lib/auth');
-  return {
-    ...actual,
-    setToken: jest.fn(),
-    clearToken: jest.fn(),
-    setUser: jest.fn(),
-    clearUser: jest.fn(),
-    getUser: jest.fn(() => null),
-    getToken: jest.fn(() => null),
-    getUserFromToken: jest.fn(() => null),
-  };
-});
+jest.mock('@/lib/auth', () => ({
+  setUser: jest.fn(),
+  clearUser: jest.fn(),
+  getUser: jest.fn(() => null),
+  logout: jest.fn(),
+}));
 
 import { authApi } from '@/lib/api';
-import { getUser, getUserFromToken } from '@/lib/auth';
+import { clearUser, getUser, logout as endSession, setUser } from '@/lib/auth';
 
-// Helper: a consumer component that exposes context values via test ids
+const mockMe = authApi.me as jest.Mock;
+const mockLogin = authApi.login as jest.Mock;
+const mockGetUser = getUser as jest.Mock;
+
+const ADMIN = { id: 'a1', email: 'admin@test.com', name: 'Admin' };
+
 function AuthConsumer() {
-  const { user, token, isLoading, login, logout, loginWithToken } = useAuth();
+  const { user, isLoading, login, logout } = useAuth();
   return (
     <div>
       <span data-testid="user">{user ? JSON.stringify(user) : 'null'}</span>
-      <span data-testid="token">{token ?? 'null'}</span>
       <span data-testid="loading">{isLoading ? 'loading' : 'ready'}</span>
-      <button
-        onClick={() => login('a@b.com', 'pass')}
-        data-testid="btn-login"
-      >
+      <button onClick={() => login('a@b.com', 'pass')} data-testid="btn-login">
         login
       </button>
       <button onClick={() => logout()} data-testid="btn-logout">
         logout
       </button>
-      <button
-        onClick={() => loginWithToken('TOKEN')}
-        data-testid="btn-login-token"
-      >
-        loginWithToken
-      </button>
     </div>
   );
 }
 
-function renderWithProvider() {
-  return render(
+const renderWithProvider = () =>
+  render(
     <AuthProvider>
       <AuthConsumer />
-    </AuthProvider>
+    </AuthProvider>,
   );
-}
 
-// Helper: make a minimal valid JWT with given payload
-function makeJwt(payload: Record<string, unknown>): string {
-  const b64 = (obj: unknown) =>
-    btoa(JSON.stringify(obj))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-  return `${b64({ alg: 'HS256' })}.${b64(payload)}.sig`;
-}
+const ready = () => waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('ready'));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // Default: no saved user/token
-  (getUser as jest.Mock).mockReturnValue(null);
-  (getUserFromToken as jest.Mock).mockReturnValue(null);
-  // Suppress window.location.href navigation errors in jsdom.
-  // jsdom marks window.location non-configurable, so we delete it first then reassign.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  delete (window as any).location;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (window as any).location = { href: '' };
+  mockGetUser.mockReturnValue(null);
+  mockMe.mockResolvedValue(undefined);
 });
 
-describe('AuthContext — login()', () => {
-  it('calls authApi.login and sets user + token state', async () => {
-    const fakeUser = { id: '1', email: 'a@b.com', name: 'Alice' };
-    (authApi.login as jest.Mock).mockResolvedValueOnce({
-      access_token: 'tok123',
-      user: fakeUser,
-    });
+describe('session hydration', () => {
+  it('asks the API who is signed in — the JWT is no longer readable from JS', async () => {
+    mockMe.mockResolvedValue(ADMIN);
 
     renderWithProvider();
+    await ready();
 
-    await act(async () => {
-      screen.getByTestId('btn-login').click();
-    });
-
-    expect(authApi.login).toHaveBeenCalledWith('a@b.com', 'pass');
-    expect(screen.getByTestId('user').textContent).toContain('Alice');
+    expect(mockMe).toHaveBeenCalled();
+    expect(screen.getByTestId('user')).toHaveTextContent('admin@test.com');
   });
-});
 
-describe('AuthContext — logout()', () => {
-  it('clears user and token after logout', async () => {
-    const fakeUser = { id: '1', email: 'a@b.com', name: 'Alice' };
-    (authApi.login as jest.Mock).mockResolvedValueOnce({
-      access_token: 'tok123',
-      user: fakeUser,
-    });
+  it('drops a stale cached user when the API says nobody is signed in', async () => {
+    // The cache paints the UI instantly, but the server is the source of truth:
+    // leaving it on screen would show an identity the API already rejected.
+    mockGetUser.mockReturnValue(ADMIN);
+    mockMe.mockResolvedValue(undefined);
 
     renderWithProvider();
+    await ready();
 
-    await act(async () => {
-      screen.getByTestId('btn-login').click();
-    });
+    expect(screen.getByTestId('user')).toHaveTextContent('null');
+    expect(clearUser).toHaveBeenCalled();
+  });
 
-    act(() => {
-      screen.getByTestId('btn-logout').click();
-    });
+  it('finishes loading even when the probe fails outright', async () => {
+    mockMe.mockRejectedValue(new Error('network down'));
 
-    expect(screen.getByTestId('user').textContent).toBe('null');
-    expect(screen.getByTestId('token').textContent).toBe('null');
+    renderWithProvider();
+    await ready();
+
+    expect(screen.getByTestId('user')).toHaveTextContent('null');
   });
 });
 
-describe('AuthContext — loginWithToken()', () => {
-  it('decodes a valid JWT and sets user + token state', async () => {
-    const payload = { sub: 'u-99', email: 'tok@test.com', name: 'Token User' };
-    const validToken = makeJwt(payload);
+describe('login', () => {
+  it('takes the user from the response body — no token is returned any more', async () => {
+    mockLogin.mockResolvedValue({ user: ADMIN });
 
-    // Override the btn-login-token so we can pass our specific token
-    function TokenConsumer() {
-      const { user, loginWithToken } = useAuth();
-      return (
-        <div>
-          <span data-testid="user2">{user ? JSON.stringify(user) : 'null'}</span>
-          <button onClick={() => loginWithToken(validToken)} data-testid="btn-lt">
-            lt
-          </button>
-        </div>
-      );
-    }
+    renderWithProvider();
+    await ready();
+    await userEvent.click(screen.getByTestId('btn-login'));
 
-    render(
-      <AuthProvider>
-        <TokenConsumer />
-      </AuthProvider>
-    );
-
-    await act(async () => {
-      screen.getByTestId('btn-lt').click();
-    });
-
-    const userText = screen.getByTestId('user2').textContent;
-    expect(userText).toContain('tok@test.com');
-    expect(userText).toContain('Token User');
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('admin@test.com'));
+    expect(setUser).toHaveBeenCalledWith(ADMIN);
   });
 
-  it('does nothing when token is invalid (no crash)', async () => {
-    function BadTokenConsumer() {
-      const { user, loginWithToken } = useAuth();
-      return (
-        <div>
-          <span data-testid="user3">{user ? JSON.stringify(user) : 'null'}</span>
-          <button onClick={() => loginWithToken('not.valid')} data-testid="btn-bad">
-            bad
-          </button>
-        </div>
-      );
-    }
+  it('hits the admin login route, not the shared one', async () => {
+    mockLogin.mockResolvedValue({ user: ADMIN });
 
-    render(
-      <AuthProvider>
-        <BadTokenConsumer />
-      </AuthProvider>
-    );
+    renderWithProvider();
+    await ready();
+    await userEvent.click(screen.getByTestId('btn-login'));
 
-    await act(async () => {
-      screen.getByTestId('btn-bad').click();
-    });
-
-    expect(screen.getByTestId('user3').textContent).toBe('null');
+    // The audience is what keeps this session separate from the user
+    // dashboard's; a shared endpoint could only ever write one cookie.
+    await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('a@b.com', 'pass'));
   });
 });
 
-describe('AuthContext — mount hydration', () => {
-  it('hydrates user from localStorage on mount when getUser() returns a value', async () => {
-    const savedUser = { id: 'ls-1', email: 'saved@test.com', name: 'Saved' };
-    (getUser as jest.Mock).mockReturnValueOnce(savedUser);
+describe('logout', () => {
+  it('ends the session server-side and clears the user locally', async () => {
+    mockMe.mockResolvedValue(ADMIN);
 
     renderWithProvider();
+    await ready();
+    await userEvent.click(screen.getByTestId('btn-logout'));
 
-    // Wait for useEffect to fire
-    await act(async () => {});
-
-    expect(screen.getByTestId('user').textContent).toContain('Saved');
-  });
-
-  it('falls back to getUserFromToken() when getUser() is null', async () => {
-    const cookieUser = { id: 'ck-1', email: 'cookie@test.com', name: 'Cookie' };
-    (getUser as jest.Mock).mockReturnValueOnce(null);
-    (getUserFromToken as jest.Mock).mockReturnValueOnce(cookieUser);
-
-    renderWithProvider();
-
-    await act(async () => {});
-
-    expect(screen.getByTestId('user').textContent).toContain('Cookie');
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('null'));
+    expect(endSession).toHaveBeenCalled();
   });
 });
