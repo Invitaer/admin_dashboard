@@ -8,110 +8,59 @@
  * lets Node 22's built-in Fetch API globals satisfy Next.js's import.
  */
 import { NextRequest } from 'next/server';
-
-// Mock decodeJwtPayload BEFORE importing the route handler
-jest.mock('@/lib/auth', () => ({
-  decodeJwtPayload: jest.fn(),
-}));
-
 import { GET } from '@/app/api/auth/callback/[provider]/route';
-import { decodeJwtPayload } from '@/lib/auth';
+import { SESSION_COOKIE } from '@/lib/session';
 
-const mockDecode = decodeJwtPayload as jest.Mock;
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
-function makeRequest(provider: string, token?: string): NextRequest {
-  const url = token
-    ? `http://localhost/api/auth/callback/${provider}?token=${token}`
-    : `http://localhost/api/auth/callback/${provider}`;
-  return new NextRequest(url);
+/**
+ * The API now completes the sign-in itself: it writes the httpOnly cookie and
+ * redirects here with a clean URL. This route only checks that the cookie
+ * actually landed — it never sees, decodes or sets a token.
+ */
+function makeRequest(provider: string, { signedIn }: { signedIn: boolean }): NextRequest {
+  const req = new NextRequest(`http://localhost/api/auth/callback/${provider}`);
+  if (signedIn) req.cookies.set(SESSION_COOKIE, 'cookie-jwt');
+  return req;
 }
 
-async function resolveParams(provider: string): Promise<{ params: Promise<{ provider: string }> }> {
-  return { params: Promise.resolve({ provider }) };
-}
+const ctx = (provider: string) => ({ params: Promise.resolve({ provider }) });
+
+const locationOf = (res: Response) => res.headers.get('location') ?? '';
 
 describe('GET /api/auth/callback/[provider]', () => {
-  describe('valid token + valid provider', () => {
-    it('redirects to /guests with 307/302 status', async () => {
-      mockDecode.mockReturnValue({ id: 'u1', email: 'u@test.com', name: 'User' });
-      const req = makeRequest('google', 'valid.jwt.token');
-      const ctx = await resolveParams('google');
-      const res = await GET(req, ctx);
-      expect(res.status).toBeGreaterThanOrEqual(300);
-      expect(res.status).toBeLessThan(400);
-      expect(res.headers.get('location')).toContain('/guests');
-    });
+  it.each(['google', 'facebook'])('sends a signed-in %s visitor to /guests', async (provider) => {
+    const res = await GET(makeRequest(provider, { signedIn: true }), ctx(provider));
 
-    it('sets auth_token cookie on success', async () => {
-      mockDecode.mockReturnValue({ id: 'u1', email: 'u@test.com', name: 'User' });
-      const req = makeRequest('google', 'valid.jwt.token');
-      const ctx = await resolveParams('google');
-      const res = await GET(req, ctx);
-      const setCookie = res.headers.get('set-cookie');
-      expect(setCookie).toContain('auth_token');
-    });
-
-    it('works with facebook provider', async () => {
-      mockDecode.mockReturnValue({ id: 'u2', email: 'fb@test.com', name: 'FB User' });
-      const req = makeRequest('facebook', 'fb.jwt.token');
-      const ctx = await resolveParams('facebook');
-      const res = await GET(req, ctx);
-      expect(res.headers.get('location')).toContain('/guests');
-    });
+    expect(res.status).toBeGreaterThanOrEqual(300);
+    expect(res.status).toBeLessThan(400);
+    expect(locationOf(res)).toContain('/guests');
   });
 
-  describe('missing token', () => {
-    it('redirects to /login?error=oauth_failed when token param is absent', async () => {
-      const req = makeRequest('google'); // no ?token
-      const ctx = await resolveParams('google');
-      const res = await GET(req, ctx);
-      const location = res.headers.get('location') ?? '';
-      expect(res.status).toBeGreaterThanOrEqual(300);
-      expect(res.status).toBeLessThan(400);
-      expect(location).toContain('/login');
-      expect(location).toContain('oauth_failed');
-    });
+  it('never sets a cookie of its own — the API owns the session', async () => {
+    const res = await GET(makeRequest('google', { signedIn: true }), ctx('google'));
 
-    it('does NOT set auth_token cookie on missing token', async () => {
-      const req = makeRequest('google');
-      const ctx = await resolveParams('google');
-      const res = await GET(req, ctx);
-      const setCookie = res.headers.get('set-cookie') ?? '';
-      expect(setCookie).not.toContain('auth_token');
-    });
+    // It used to re-write the JWT as a JS-readable cookie, which is exactly
+    // what made an XSS able to steal an admin session.
+    expect(res.headers.get('set-cookie')).toBeNull();
   });
 
-  describe('malformed token', () => {
-    it('redirects to /login?error=oauth_failed when decodeJwtPayload returns null', async () => {
-      mockDecode.mockReturnValue(null); // simulate malformed / bad signature
-      const req = makeRequest('google', 'not-a-real-jwt');
-      const ctx = await resolveParams('google');
-      const res = await GET(req, ctx);
-      const location = res.headers.get('location') ?? '';
-      expect(location).toContain('/login');
-      expect(location).toContain('oauth_failed');
-    });
+  it('bounces back to /login when the cookie never arrived', async () => {
+    const res = await GET(makeRequest('google', { signedIn: false }), ctx('google'));
+
+    expect(locationOf(res)).toContain('/login?error=oauth_failed');
   });
 
-  describe('invalid provider', () => {
-    it('redirects to /login?error=oauth_failed for unknown provider (twitter)', async () => {
-      const req = makeRequest('twitter', 'some.jwt.token');
-      const ctx = await resolveParams('twitter');
-      const res = await GET(req, ctx);
-      const location = res.headers.get('location') ?? '';
-      expect(location).toContain('/login');
-      expect(location).toContain('oauth_failed');
-    });
+  it('covers the refusal path: a non-admin is redirected without a cookie', async () => {
+    // The API sends non-admins to /login?error=forbidden and sets nothing, so
+    // if one ever lands here the missing cookie is what stops them.
+    const res = await GET(makeRequest('facebook', { signedIn: false }), ctx('facebook'));
 
-    it('does NOT call decodeJwtPayload for an invalid provider', async () => {
-      const req = makeRequest('twitter', 'some.jwt.token');
-      const ctx = await resolveParams('twitter');
-      await GET(req, ctx);
-      expect(mockDecode).not.toHaveBeenCalled();
-    });
+    expect(locationOf(res)).toContain('/login');
+    expect(locationOf(res)).not.toContain('/guests');
+  });
+
+  it('rejects an unknown provider outright', async () => {
+    const res = await GET(makeRequest('twitter', { signedIn: true }), ctx('twitter'));
+
+    expect(locationOf(res)).toContain('/login?error=oauth_failed');
   });
 });

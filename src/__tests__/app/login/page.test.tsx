@@ -15,7 +15,6 @@ jest.mock('@/contexts/AuthContext', () => ({
     token: null,
     isLoading: false,
     logout: jest.fn(),
-    loginWithToken: jest.fn(),
     register: jest.fn(),
   }),
 }));

@@ -1,12 +1,13 @@
 /**
  * 5.1 — eventsApi unit tests
- * Mocks global fetch and getToken from @/lib/auth.
+ * Mocks global fetch; the session rides along as an httpOnly cookie.
  */
 import { eventsApi } from '@/lib/api';
 
-// Mock getToken so we control the Authorization header value
+// The session is an httpOnly cookie now: the browser attaches it, so there is
+// no token for JS to read and no Authorization header to build.
 jest.mock('@/lib/auth', () => ({
-  getToken: jest.fn(() => 'test-token'),
+  logout: jest.fn(),
 }));
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
@@ -33,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('eventsApi.findAll', () => {
-  it('sends GET to /admin/events with Authorization header', async () => {
+  it('sends GET to /admin/events over the session cookie', async () => {
     global.fetch = mockFetch([mockEvent]);
 
     const result = await eventsApi.findAll();
@@ -41,22 +42,20 @@ describe('eventsApi.findAll', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, options] = (fetch as jest.Mock).mock.calls[0];
     expect(url).toBe(`${API_URL}/admin/events`);
-    expect(options.headers).toMatchObject({
-      Authorization: 'Bearer test-token',
-    });
+    expect(options.credentials).toBe('include');
     expect(result).toEqual([mockEvent]);
   });
 });
 
 describe('eventsApi.findOne', () => {
-  it('sends GET to /admin/events/:id with Authorization header', async () => {
+  it('sends GET to /admin/events/:id over the session cookie', async () => {
     global.fetch = mockFetch(mockEvent);
 
     const result = await eventsApi.findOne('evt-1');
 
     const [url, options] = (fetch as jest.Mock).mock.calls[0];
     expect(url).toBe(`${API_URL}/admin/events/evt-1`);
-    expect(options.headers).toMatchObject({ Authorization: 'Bearer test-token' });
+    expect(options.credentials).toBe('include');
     expect(result).toEqual(mockEvent);
   });
 });
@@ -77,7 +76,7 @@ describe('eventsApi.create', () => {
     expect(url).toBe(`${API_URL}/admin/events`);
     expect(options.method).toBe('POST');
     expect(JSON.parse(options.body as string)).toEqual(dto);
-    expect(options.headers).toMatchObject({ Authorization: 'Bearer test-token' });
+    expect(options.credentials).toBe('include');
     expect(result).toEqual(mockEvent);
   });
 });
@@ -93,13 +92,13 @@ describe('eventsApi.update', () => {
     expect(url).toBe(`${API_URL}/admin/events/evt-1`);
     expect(options.method).toBe('PATCH');
     expect(JSON.parse(options.body as string)).toEqual(dto);
-    expect(options.headers).toMatchObject({ Authorization: 'Bearer test-token' });
+    expect(options.credentials).toBe('include');
     expect(result).toEqual(mockEvent);
   });
 });
 
 describe('eventsApi.remove', () => {
-  it('sends DELETE to /admin/events/:id with Authorization header', async () => {
+  it('sends DELETE to /admin/events/:id over the session cookie', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 204,
@@ -111,6 +110,6 @@ describe('eventsApi.remove', () => {
     const [url, options] = (fetch as jest.Mock).mock.calls[0];
     expect(url).toBe(`${API_URL}/admin/events/evt-1`);
     expect(options.method).toBe('DELETE');
-    expect(options.headers).toMatchObject({ Authorization: 'Bearer test-token' });
+    expect(options.credentials).toBe('include');
   });
 });

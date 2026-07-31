@@ -8,7 +8,6 @@
  */
 
 jest.mock('@/lib/auth', () => ({
-  getToken: jest.fn(() => 'stale-token'),
   logout: jest.fn(),
 }));
 

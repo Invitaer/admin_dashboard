@@ -5,7 +5,7 @@
 import { guestsApi } from '@/lib/api';
 
 jest.mock('@/lib/auth', () => ({
-  getToken: jest.fn(() => 'test-token'),
+  logout: jest.fn(),
 }));
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
@@ -46,7 +46,7 @@ describe('guestsApi.findAll', () => {
 
     const [url, options] = (fetch as jest.Mock).mock.calls[0];
     expect(url).toBe(`${API_URL}/admin/events/${EVENT_ID}/guests`);
-    expect(options.headers).toMatchObject({ Authorization: 'Bearer test-token' });
+    expect(options.credentials).toBe('include');
     expect(result).toEqual([mockGuest]);
   });
 });

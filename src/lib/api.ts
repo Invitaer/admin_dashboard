@@ -1,4 +1,4 @@
-import { getToken, logout } from './auth';
+import { logout } from './auth';
 import type {
   AdminUser,
   AuthResponse,
@@ -15,25 +15,49 @@ import type {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
+interface RequestOptions extends RequestInit {
+  /**
+   * Whether a 401 means "the session expired" (default) or simply "not signed
+   * in". Probes that RUN on unauthenticated routes must opt out: ending the
+   * session there redirects to /login, which remounts the caller, which probes
+   * again — an infinite reload loop.
+   */
+  endSessionOn401?: boolean;
+}
+
+async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  // Destructured so it never reaches fetch as a bogus init field.
+  const { endSessionOn401 = true, ...init } = options;
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(options.headers ?? {}),
+    ...(init.headers ?? {}),
   };
 
-  const res = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+  // The session is an httpOnly cookie, so JS can no longer read the JWT to
+  // build an Authorization header — the browser attaches it instead, and only
+  // when `credentials` says so. This also requires the API to answer with an
+  // explicit CORS origin: a wildcard is invalid alongside credentials.
+  const res = await fetch(`${API_URL}${endpoint}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
 
   if (!res.ok) {
-    // A 401 on an authenticated request means the session is stale/invalid:
-    // clear it and redirect to /login instead of leaving the UI stuck on an
-    // empty list. Auth endpoints (e.g. a failed login) are excluded so their
-    // error surfaces on the form rather than triggering a logout redirect.
-    if (res.status === 401 && !endpoint.startsWith('/auth/')) {
-      logout();
-      throw new Error('Session expired');
+    if (res.status === 401) {
+      // Probes that opted out get the 401 as an ANSWER — "nobody is signed in"
+      // — rather than as an expiry.
+      if (!endSessionOn401) return undefined as T;
+
+      // A 401 on an authenticated request means the session is stale/invalid:
+      // clear it and redirect to /login instead of leaving the UI stuck on an
+      // empty list. Auth endpoints (e.g. a failed login) are excluded so their
+      // error surfaces on the form rather than triggering a logout redirect.
+      if (!endpoint.startsWith('/auth/')) {
+        logout();
+        throw new Error('Session expired');
+      }
     }
 
     let message = `Error ${res.status}`;
@@ -43,7 +67,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     } catch {
       // ignore
     }
-    throw new Error(message);
+    const err = new Error(message) as Error & { status: number };
+    err.status = res.status;
+    throw err;
   }
 
   if (res.status === 204) return undefined as T;
@@ -56,7 +82,7 @@ export function initiateOAuth(provider: 'google' | 'facebook'): void {
 
 export const authApi = {
   login: (email: string, password: string) =>
-    request<AuthResponse>('/auth/login', {
+    request<AuthResponse>('/auth/admin/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
@@ -66,6 +92,16 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password, name }),
     }),
+
+  /**
+   * Identity of the current session — the client can no longer decode the JWT.
+   * Resolves undefined when nobody is signed in; a 401 here is an ANSWER, not
+   * an expiry, because this runs on /login too.
+   */
+  me: () => request<User>('/auth/admin/me', { endSessionOn401: false }),
+
+  /** Clearing an httpOnly cookie is only possible server-side. */
+  logout: () => request<{ success: boolean }>('/auth/admin/logout', { method: 'POST' }),
 };
 
 export const eventsApi = {
