@@ -7,7 +7,7 @@ import UsersTable from '@/components/users/UsersTable';
 import UserFormModal from '@/components/users/UserFormModal';
 import DeleteConfirmModal from '@/components/guests/DeleteConfirmModal';
 import { usersApi } from '@/lib/api';
-import { UserRole, type AdminUser } from '@/types';
+import { BotType, UserRole, type AdminUser } from '@/types';
 
 type ModalState =
   | { type: 'closed' }
@@ -55,6 +55,7 @@ export default function UsersPage() {
     name: string;
     email: string;
     role: UserRole;
+    botType: BotType;
     password?: string;
   }) => {
     setActionLoading(true);
@@ -63,6 +64,7 @@ export default function UsersPage() {
         name: dto.name,
         email: dto.email,
         role: dto.role,
+        botType: dto.botType,
         password: dto.password ?? '',
       });
       setModal({ type: 'closed' });
@@ -78,6 +80,7 @@ export default function UsersPage() {
     name: string;
     email: string;
     role: UserRole;
+    botType: BotType;
     password?: string;
   }) => {
     if (modal.type !== 'edit') return;
@@ -87,6 +90,7 @@ export default function UsersPage() {
         name: dto.name,
         email: dto.email,
         role: dto.role,
+        botType: dto.botType,
         ...(dto.password ? { password: dto.password } : {}),
       });
       setModal({ type: 'closed' });
