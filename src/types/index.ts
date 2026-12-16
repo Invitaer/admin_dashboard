@@ -18,6 +18,8 @@ export interface Event {
   slug: string;
   date: string;
   eventType: string;
+  // Invitation design for the event type; null when the type has no designs.
+  design?: string | null;
   userId: string;
   createdAt: string;
   users?: { id: string; name: string; email: string }[];
@@ -28,14 +30,20 @@ export interface CreateEventDto {
   slug: string;
   date: string;
   eventType: string;
+  design?: string;
   userIds?: string[];
 }
+
+// Designs available per event type, as served by GET /admin/events/designs.
+// The first design of each type is its default.
+export type DesignCatalog = Record<string, string[]>;
 
 export interface UpdateEventDto {
   name?: string;
   slug?: string;
   date?: string;
   eventType?: string;
+  design?: string;
   userIds?: string[];
 }
 

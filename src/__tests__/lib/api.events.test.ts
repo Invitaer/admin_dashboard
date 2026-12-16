@@ -113,3 +113,17 @@ describe('eventsApi.remove', () => {
     expect(options.credentials).toBe('include');
   });
 });
+
+describe('eventsApi.findDesigns', () => {
+  it('sends GET to /admin/events/designs over the session cookie', async () => {
+    const catalog = { wedding: ['classic'], general: [] };
+    global.fetch = mockFetch(catalog);
+
+    const result = await eventsApi.findDesigns();
+
+    const [url, options] = (fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe(`${API_URL}/admin/events/designs`);
+    expect(options.credentials).toBe('include');
+    expect(result).toEqual(catalog);
+  });
+});

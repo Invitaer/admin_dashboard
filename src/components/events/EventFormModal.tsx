@@ -9,8 +9,8 @@ import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import SearchBar from '@/components/ui/SearchBar';
-import { usersApi } from '@/lib/api';
-import type { Event } from '@/types';
+import { eventsApi, usersApi } from '@/lib/api';
+import type { DesignCatalog, Event } from '@/types';
 
 const toSlug = (str: string) =>
   str
@@ -38,6 +38,12 @@ const EVENT_TYPES = [
   { value: 'xv_birth', label: 'XV Años' },
 ] as const;
 
+// Display names for design ids; unknown ids are shown as-is.
+const DESIGN_LABELS: Record<string, string> = {
+  classic: 'Clásico',
+  rustic: 'Rústico',
+};
+
 // Builds a unique, cache-friendly slug: <tipo>-<nombre>-<dd-mm-yyyy>
 // e.g. boda-susan-nacho-24-10-2026
 const buildSlug = (name: string, eventType: string, date?: string) => {
@@ -52,6 +58,7 @@ const schema = z.object({
   slug: z.string().min(1, 'El slug es requerido').regex(/^[a-z0-9-]+$/, 'Solo letras minúsculas, números y guiones'),
   date: z.string().min(1, 'La fecha es requerida'),
   eventType: z.string().min(1, 'El tipo de evento es requerido'),
+  design: z.string().optional(),
   userIds: z.array(z.string().uuid()).optional(),
 });
 
@@ -85,6 +92,7 @@ export default function EventFormModal({
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<PlatformUser[]>([]);
   const [searching, setSearching] = useState(false);
+  const [designCatalog, setDesignCatalog] = useState<DesignCatalog | null>(null);
 
   const {
     register,
@@ -100,6 +108,7 @@ export default function EventFormModal({
       slug: '',
       date: '',
       eventType: '',
+      design: undefined,
       userIds: [],
     },
   });
@@ -107,6 +116,42 @@ export default function EventFormModal({
   const nameValue = watch('name');
   const eventTypeValue = watch('eventType');
   const dateValue = watch('date');
+  const designValue = watch('design');
+  const designsForType = designCatalog?.[eventTypeValue] ?? [];
+
+  // Only send a design the catalog offers for the type: when the catalog failed
+  // to load, the API keeps the stored design (edit) or applies the default.
+  const submitValues = (values: FormValues) =>
+    onSubmit({
+      ...values,
+      design: values.design && designsForType.includes(values.design) ? values.design : undefined,
+    });
+
+  // The catalog comes from the API so the admin only offers designs it accepts.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    eventsApi
+      .findDesigns()
+      .then((catalog) => {
+        if (!cancelled) setDesignCatalog(catalog);
+      })
+      .catch(() => {
+        if (!cancelled) setDesignCatalog({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  // Keep the design valid for the selected type: keep it while it belongs to the
+  // type, otherwise switch to the type's default (or none when it has none).
+  useEffect(() => {
+    if (!designCatalog) return;
+    const designs = designCatalog[eventTypeValue] ?? [];
+    if (designValue && designs.includes(designValue)) return;
+    setValue('design', designs[0]);
+  }, [designCatalog, eventTypeValue, designValue, setValue]);
 
   useEffect(() => {
     if (open) {
@@ -120,6 +165,7 @@ export default function EventFormModal({
         slug: event?.slug ?? '',
         date: event?.date ? event.date.slice(0, 10) : '',
         eventType: event?.eventType ?? '',
+        design: event?.design ?? undefined,
         userIds: preselected.map((u) => u.id),
       });
     }
@@ -199,7 +245,7 @@ export default function EventFormModal({
       onClose={handleClose}
       title={isEdit ? 'Editar evento' : 'Nuevo evento'}
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit(submitValues)} className="space-y-4" noValidate>
         <div className="flex flex-col gap-1">
           <label htmlFor="event-type" className="text-sm font-medium text-gray-700">
             Tipo de evento
@@ -223,6 +269,28 @@ export default function EventFormModal({
             <p className="text-xs text-red-600">{errors.eventType.message}</p>
           )}
         </div>
+        {eventTypeValue && designCatalog && (
+          designsForType.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="event-design" className="text-sm font-medium text-gray-700">
+                Diseño
+              </label>
+              <select
+                id="event-design"
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 transition hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                {...register('design')}
+              >
+                {designsForType.map((d) => (
+                  <option key={d} value={d}>
+                    {DESIGN_LABELS[d] ?? d}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">Este tipo de evento aún no tiene diseños.</p>
+          )
+        )}
         <Input
           label="Nombre del evento"
           placeholder="Ej. Boda García & López"
