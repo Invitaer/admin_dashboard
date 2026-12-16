@@ -5,6 +5,7 @@ import type {
   CreateAdminUserDto,
   CreateEventDto,
   CreateGuestDto,
+  DesignCatalog,
   Event,
   Guest,
   UpdateAdminUserDto,
@@ -108,6 +109,8 @@ export const eventsApi = {
   findAll: () => request<Event[]>('/admin/events'),
 
   findOne: (id: string) => request<Event>(`/admin/events/${id}`),
+
+  findDesigns: () => request<DesignCatalog>('/admin/events/designs'),
 
   create: (data: CreateEventDto) =>
     request<Event>('/admin/events', {

@@ -43,6 +43,7 @@ jest.mock('@/lib/api', () => ({
     create: (...args: unknown[]) => mockCreate(...args),
     update: (...args: unknown[]) => mockUpdate(...args),
     remove: (...args: unknown[]) => mockRemove(...args),
+    findDesigns: jest.fn().mockResolvedValue({ wedding: ['classic'] }),
   },
   guestsApi: {
     findAll: jest.fn().mockResolvedValue([]),

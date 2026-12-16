@@ -9,8 +9,9 @@ import type { Event } from '@/types';
 
 jest.mock('@/lib/api', () => ({
   usersApi: { findAll: jest.fn() },
+  eventsApi: { findDesigns: jest.fn() },
 }));
-import { usersApi } from '@/lib/api';
+import { eventsApi, usersApi } from '@/lib/api';
 
 const mockEvent: Event = {
   id: 'evt-1',
@@ -37,6 +38,11 @@ function renderModal(overrides?: Partial<React.ComponentProps<typeof EventFormMo
 beforeEach(() => {
   jest.clearAllMocks();
   (usersApi.findAll as jest.Mock).mockResolvedValue({ data: [], total: 0 });
+  (eventsApi.findDesigns as jest.Mock).mockResolvedValue({
+    wedding: ['classic'],
+    xv_birth: ['classic'],
+    general: [],
+  });
 });
 
 describe('EventFormModal', () => {
@@ -258,6 +264,55 @@ describe('EventFormModal', () => {
       expect((screen.getByLabelText(/slug/i) as HTMLInputElement).value).toBe(
         mockEvent.slug,
       );
+    });
+  });
+
+  describe('design selection', () => {
+    async function fillRequired() {
+      await userEvent.type(screen.getByLabelText(/nombre del evento/i), 'Mi Evento');
+      await userEvent.type(screen.getByLabelText(/fecha/i), '2026-08-01');
+    }
+
+    it('offers the designs of the selected event type and submits the chosen one', async () => {
+      const onSubmit = jest.fn().mockResolvedValue(undefined);
+      renderModal({ onSubmit });
+
+      await fillRequired();
+      await userEvent.selectOptions(screen.getByLabelText(/tipo de evento/i), 'wedding');
+
+      const designSelect = (await screen.findByLabelText(/diseño/i)) as HTMLSelectElement;
+      await waitFor(() => expect(designSelect.value).toBe('classic'));
+      expect(screen.getByRole('option', { name: 'Clásico' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crear evento/i }));
+
+      await waitFor(() => {
+        expect(onSubmit.mock.calls[0][0]).toMatchObject({ eventType: 'wedding', design: 'classic' });
+      });
+    });
+
+    it('shows no design choice and submits no design for a type without designs', async () => {
+      const onSubmit = jest.fn().mockResolvedValue(undefined);
+      renderModal({ onSubmit });
+
+      await fillRequired();
+      await userEvent.selectOptions(screen.getByLabelText(/tipo de evento/i), 'general');
+
+      await waitFor(() => expect(eventsApi.findDesigns).toHaveBeenCalled());
+      expect(screen.queryByLabelText(/diseño/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/este tipo de evento aún no tiene diseños/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crear evento/i }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0].design).toBeUndefined();
+    });
+
+    it('pre-selects the event design in edit mode', async () => {
+      renderModal({ event: { ...mockEvent, design: 'classic' } });
+
+      const designSelect = (await screen.findByLabelText(/diseño/i)) as HTMLSelectElement;
+      expect(designSelect.value).toBe('classic');
     });
   });
 });
