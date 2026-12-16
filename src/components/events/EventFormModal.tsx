@@ -118,6 +118,14 @@ export default function EventFormModal({
   const designValue = watch('design');
   const designsForType = designCatalog?.[eventTypeValue] ?? [];
 
+  // Only send a design the catalog offers for the type: when the catalog failed
+  // to load, the API keeps the stored design (edit) or applies the default.
+  const submitValues = (values: FormValues) =>
+    onSubmit({
+      ...values,
+      design: values.design && designsForType.includes(values.design) ? values.design : undefined,
+    });
+
   // The catalog comes from the API so the admin only offers designs it accepts.
   useEffect(() => {
     if (!open) return;
@@ -236,7 +244,7 @@ export default function EventFormModal({
       onClose={handleClose}
       title={isEdit ? 'Editar evento' : 'Nuevo evento'}
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit(submitValues)} className="space-y-4" noValidate>
         <div className="flex flex-col gap-1">
           <label htmlFor="event-type" className="text-sm font-medium text-gray-700">
             Tipo de evento

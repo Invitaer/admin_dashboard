@@ -308,6 +308,34 @@ describe('EventFormModal', () => {
       expect(onSubmit.mock.calls[0][0].design).toBeUndefined();
     });
 
+    it('still submits without a design when the catalog fails to load', async () => {
+      (eventsApi.findDesigns as jest.Mock).mockRejectedValueOnce(new Error('network'));
+      const onSubmit = jest.fn().mockResolvedValue(undefined);
+      renderModal({ onSubmit, event: { ...mockEvent, design: 'classic' } });
+
+      await waitFor(() => expect(eventsApi.findDesigns).toHaveBeenCalled());
+      fireEvent.click(screen.getByRole('button', { name: /guardar|actualizar/i }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0].design).toBeUndefined();
+    });
+
+    it('drops the design when switching to a type without designs', async () => {
+      const onSubmit = jest.fn().mockResolvedValue(undefined);
+      renderModal({ onSubmit });
+
+      await fillRequired();
+      await userEvent.selectOptions(screen.getByLabelText(/tipo de evento/i), 'wedding');
+      await screen.findByLabelText(/diseño/i);
+      await userEvent.selectOptions(screen.getByLabelText(/tipo de evento/i), 'general');
+
+      fireEvent.click(screen.getByRole('button', { name: /crear evento/i }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({ eventType: 'general' });
+      expect(onSubmit.mock.calls[0][0].design).toBeUndefined();
+    });
+
     it('pre-selects the event design in edit mode', async () => {
       renderModal({ event: { ...mockEvent, design: 'classic' } });
 
