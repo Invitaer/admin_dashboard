@@ -7,7 +7,7 @@ import { z } from 'zod';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
-import { UserRole, type AdminUser } from '@/types';
+import { BotType, UserRole, type AdminUser } from '@/types';
 
 const assignableRoles = [
   UserRole.ADMIN,
@@ -15,11 +15,14 @@ const assignableRoles = [
   UserRole.SUPER_ADMIN,
 ] as const;
 
+const botTypes = [BotType.TELEGRAM, BotType.WHATSAPP] as const;
+
 // Base schema — password is always optional at schema level
 const baseSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido'),
   email: z.string().email('Correo inválido'),
   role: z.enum(assignableRoles, { required_error: 'El rol es requerido' }),
+  botType: z.enum(botTypes, { required_error: 'El tipo de bot es requerido' }),
   password: z
     .string()
     .min(6, 'La contraseña debe tener al menos 6 caracteres')
@@ -63,6 +66,7 @@ export default function UserFormModal({
       name: '',
       email: '',
       role: UserRole.USER,
+      botType: BotType.TELEGRAM,
       password: '',
     },
   });
@@ -73,6 +77,7 @@ export default function UserFormModal({
         name: user?.name ?? '',
         email: user?.email ?? '',
         role: user?.role ?? UserRole.USER,
+        botType: user?.botType ?? BotType.TELEGRAM,
         password: '',
       });
     }
@@ -120,6 +125,23 @@ export default function UserFormModal({
           </select>
           {errors.role && (
             <p className="text-xs text-red-600">{errors.role.message}</p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="botType" className="text-sm font-medium text-gray-700">
+            Tipo de bot
+          </label>
+          <select
+            id="botType"
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            {...register('botType')}
+          >
+            <option value={BotType.TELEGRAM}>Telegram</option>
+            <option value={BotType.WHATSAPP}>WhatsApp</option>
+          </select>
+          {errors.botType && (
+            <p className="text-xs text-red-600">{errors.botType.message}</p>
           )}
         </div>
 

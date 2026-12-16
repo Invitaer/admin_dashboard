@@ -82,11 +82,17 @@ export interface UpdateGuestDto {
   invitationSent?: boolean;
 }
 
+export enum BotType {
+  TELEGRAM = 'telegram',
+  WHATSAPP = 'whatsapp',
+}
+
 export interface AdminUser {
   id: string;
   name: string;
   email: string;
   role: UserRole;
+  botType: BotType;
   createdAt: string;
 }
 
@@ -95,6 +101,7 @@ export interface CreateAdminUserDto {
   email: string;
   password: string;
   role?: UserRole;
+  botType?: BotType;
 }
 
 export interface UpdateAdminUserDto {
@@ -102,6 +109,7 @@ export interface UpdateAdminUserDto {
   email?: string;
   password?: string;
   role?: UserRole;
+  botType?: BotType;
 }
 
 export interface ApiError {

@@ -6,7 +6,7 @@ import { Pencil, Trash2, UserPlus } from 'lucide-react';
 import DataTable from '@/components/ui/DataTable';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import { UserRole, type AdminUser } from '@/types';
+import { BotType, UserRole, type AdminUser } from '@/types';
 
 interface UsersTableProps {
   data: AdminUser[];
@@ -30,6 +30,11 @@ const userRoleVariantMap: Record<UserRole, 'warning' | 'neutral' | 'danger'> = {
   [UserRole.ADMIN]: 'warning',
   [UserRole.USER]: 'neutral',
   [UserRole.SUPER_ADMIN]: 'danger',
+};
+
+const botTypeLabel: Record<BotType, string> = {
+  [BotType.TELEGRAM]: 'Telegram',
+  [BotType.WHATSAPP]: 'WhatsApp',
 };
 export default function UsersTable({
   data,
@@ -71,6 +76,14 @@ export default function UsersTable({
               variant={userRoleVariantMap[role]}
             />
           );
+        },
+      },
+      {
+        accessorKey: 'botType',
+        header: 'Bot',
+        cell: ({ getValue }) => {
+          const botType = (getValue() as BotType | undefined) ?? BotType.TELEGRAM;
+          return <Badge label={botTypeLabel[botType]} variant="neutral" />;
         },
       },
       {
