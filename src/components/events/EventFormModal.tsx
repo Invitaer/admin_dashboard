@@ -41,6 +41,7 @@ const EVENT_TYPES = [
 // Display names for design ids; unknown ids are shown as-is.
 const DESIGN_LABELS: Record<string, string> = {
   classic: 'Clásico',
+  rustic: 'Rústico',
 };
 
 // Builds a unique, cache-friendly slug: <tipo>-<nombre>-<dd-mm-yyyy>

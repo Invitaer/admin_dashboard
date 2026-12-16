@@ -39,7 +39,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   (usersApi.findAll as jest.Mock).mockResolvedValue({ data: [], total: 0 });
   (eventsApi.findDesigns as jest.Mock).mockResolvedValue({
-    wedding: ['classic'],
+    wedding: ['classic', 'rustic'],
     xv_birth: ['classic'],
     general: [],
   });
@@ -288,6 +288,24 @@ describe('EventFormModal', () => {
 
       await waitFor(() => {
         expect(onSubmit.mock.calls[0][0]).toMatchObject({ eventType: 'wedding', design: 'classic' });
+      });
+    });
+
+    it('labels the rustic wedding design and submits it when chosen', async () => {
+      const onSubmit = jest.fn().mockResolvedValue(undefined);
+      renderModal({ onSubmit });
+
+      await fillRequired();
+      await userEvent.selectOptions(screen.getByLabelText(/tipo de evento/i), 'wedding');
+
+      const designSelect = (await screen.findByLabelText(/diseño/i)) as HTMLSelectElement;
+      await waitFor(() => expect(designSelect.value).toBe('classic'));
+      await userEvent.selectOptions(designSelect, screen.getByRole('option', { name: 'Rústico' }));
+
+      fireEvent.click(screen.getByRole('button', { name: /crear evento/i }));
+
+      await waitFor(() => {
+        expect(onSubmit.mock.calls[0][0]).toMatchObject({ eventType: 'wedding', design: 'rustic' });
       });
     });
 
